@@ -34,7 +34,7 @@ node --test --test-isolation=none motion.test.mjs location.test.mjs map-health.t
 
 产物放在`output/builds/`，不会覆盖已有的已发布APK。正式签名默认使用本机`.signing/`，也可以显式指定`-KeyStore`和`-PasswordFile`。克隆到另一台电脑后，先单独恢复原密钥；缺失密钥时构建会停止，或用`-Unsigned`仅做验证，不会自动生成另一套签名。
 
-发布时先修改Manifest版本号/版本代码、原生User-Agent及版本说明，完成验证，再提交和创建对应标签，推送`main`与标签，将签名APK和SHA256上传到GitHub Releases。比如未来发布1.4.2时才创建`v1.4.2`，当前没有提前创建这个标签。
+发布时更新 AndroidManifest.xml 中的版本号和版本代码，核对版本说明与发布清单。自 1.5.0 起，WebView 和原生请求的 User-Agent 自动读取已安装应用的版本号。
 
 用户于2026-10-25确认此流程为以后新版的默认交付要求，已授权执行，无需逐次再确认：
 
@@ -53,9 +53,11 @@ node --test --test-isolation=none motion.test.mjs location.test.mjs map-health.t
 
 跟踪Java/Web源码、应用资源、构建脚本、测试、版本说明及云图来源记录。`.signing/`、密钥/密码文件、APK、输出、缓存、研究网页快照和本机工作日志被忽略；不把SDK、模拟器、ColorOS原APK或反编译目录搬进仓库。云图及地图/Leaflet来源继续按既有文档记录，不为整个项目随意添加开源授权。
 
-GitHub使用私有仓库 [super-crystal/KnowWeather](https://github.com/super-crystal/KnowWeather)，本机origin为`https://github.com/super-crystal/KnowWeather.git`。完整提交与标签通过Git客户端同步；Windows凭据由Git Credential Manager保存，不把密码或访问令牌写入项目。APK仍与源码分开管理。
+GitHub 仓库 [super-crystal/KnowWeather](https://github.com/super-crystal/KnowWeather) 自 2026-11-04 起公开。当前版本和各版 APK 摘要见 [发布清单](releases/manifest.json)。本机 origin 为 `https://github.com/super-crystal/KnowWeather.git`。Windows 凭据由 Git Credential Manager 保存，不把密码或访问令牌写入项目。APK 作为 Release 附件单独发布。
 
-2026-10-25迁移已完成：main及11个注释标签已推送；[Releases](https://github.com/super-crystal/KnowWeather/releases)保存全部11个原签名APK和逐版`SHA256SUMS.txt`，当前latest为v1.4.1。上传后回读的22个附件均处于uploaded状态，每版APK大小和SHA256与原归档一致。私有仓库仅授权的GitHub账号可访问，分享下载时仍可沿用既有Drive/邮件约定。
+## 历史迁移记录
+
+2026-10-25 迁移时已推送 main 与 11 个注释标签，并上传对应的 11 个原签名 APK 和逐版 `SHA256SUMS.txt`，当时最新版本为 v1.4.1。上传后回读的 22 个附件均处于 uploaded 状态，每版 APK 大小和 SHA256 与原归档一致。
 
 一次性历史上传工具`scripts/publish-archived-releases.py`读取本机旧归档和系统Git凭据，默认仅核验；显式`--apply`才发布。只允许与origin一致且有push权限的私有仓库；已有同名附件须大小/摘要一致才复用，不覆盖不同内容。它用于这次历史迁移，后续新版本按上面的构建和发布流程办理，无需重复运行导入或迁移。
 

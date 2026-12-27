@@ -1,18 +1,22 @@
-# 知天气 Android 1.4.5
+# 知天气 Android 1.5.0
 
-支持十五日预报、随天气变化的背景、城市管理和天气详情。包名 cn.weatherly.app，版本代码 15，最低 Android 6.0（API 23），编译与目标 Android 16（API 36）。沿用原签名，可覆盖升级旧版。
+[下载 1.5.0 安装包](https://github.com/super-crystal/KnowWeather/releases/download/v1.5.0/KnowWeather-1.5.0.apk) · [版本说明](docs/releases/1.5.0.md) · [GitHub Release 与校验文件](https://github.com/super-crystal/KnowWeather/releases/tag/v1.5.0)
+
+支持十五日预报、动态天空、城市管理和天气详情。包名 `cn.weatherly.app`，版本代码 16，最低 Android 6.0（API 23），编译与目标 Android 16（API 36）。沿用原签名，可从 1.4.5 覆盖升级。
+
+- 点选首页逐小时预报，查看该时段的天气、温度和天空。再次点选、点“返回实况”或按系统返回键即可退出预览。下方卡片、天气缓存和桌面组件继续使用原有数据。
+- 向上滚动后，顶部会显示城市和温度，点它即可回到页首。在天气详情内容区左右滑动可切换分类，地图、图表和横向滚动区保留各自的手势。
+- 根据预报城市的日出日落、云量、风向和降水展示天空，滚动时仍保持运动。开启系统“减少动态效果”后，支持该偏好的 WebView 会直接显示目标天气。
 
 后续续作优先阅读 [项目状态](docs/PROJECT_STATUS.md) 和 [Git版本管理](docs/Git版本管理.md)；本机工作记录保留在本地，不上传。阶段完成或中断前更新状态。1.3.0 参考 FlClash 的容器裁剪、短距离分类切换、运动期间合并刷新和快照主题淡变，独立适配 WebView 与 Android；分析及固定源码链接见 [FlClash动画分析](docs/FlClash动画分析.md)。
 
-版本通过 Git 提交和 `v1.0.0`～`v1.4.5` 标签管理，逐版说明与APK哈希见 [发布记录](docs/releases/manifest.json)。原版本文件夹保留为本地历史备份；后续源码只维护这一份工作区，安装包通过GitHub Releases发布，邮件仅附对应GitHub链接，不再上传Google Drive。源码仓库：[super-crystal/KnowWeather](https://github.com/super-crystal/KnowWeather)。
-
-11个历史版本的原签名APK及`SHA256SUMS.txt`已上传到 [全部发布版本](https://github.com/super-crystal/KnowWeather/releases)，[当前版1.4.5](https://github.com/super-crystal/KnowWeather/releases/tag/v1.4.5)可直接查看安装包和修改说明。仓库公开后可直接下载。
+版本通过 Git 提交和 `v1.0.0`～`v1.5.0` 标签管理。各版安装包、校验文件和更新说明见 [全部发布版本](https://github.com/super-crystal/KnowWeather/releases)。[发布记录](docs/releases/manifest.json) 列出了各版本的版本代码、安装包大小与 SHA256。
 
 右上角“城市”支持搜索、添加、切换、上移排序和移除，最多保存 20 个城市。“天气详情”提供实况、48 小时、15 日、空气质量、气象信息、日出日落、生活建议、降水雷达、台风路径、双城对比和天气预警。不含广告或内容推荐。晴、多云、阴、雾、雨、雪、雷暴及晴朗/多云夜晚分别展示对应背景，应用界面统一浅色，不随系统进入深色模式；实际夜间天气背景仍保留。
 
 ## 数据与覆盖
 
-- 地区模型经 Open-Meteo 获取；中国可选中国气象局 CMA / ECMWF / 自动。当前天气是模型估算，非气象站实测。
+- 地区模型经 Open-Meteo 获取。主页与桌面卡片按各自位置使用同一套选源规则。中国地区自动选 ECMWF IFS，也可手动选择 CMA 或 ECMWF。美国、日本、德国、法国、加拿大自动匹配相应区域模型。当前天气为模型估算。
 - 区域模型不足十五日时，使用 Open-Meteo Best Match 按日期补齐，逐日标明实际来源；缺失指标保持空缺，不生成虚构数据。远期预报可能有较大变化。
 - 空气质量来自 CAMS 模型，采用美国 AQI 标准。
 - 降水地图使用 OpenStreetMap 和 RainViewer，提供过去约两小时的雷达回波与覆盖遮罩。无覆盖地区不能据空白地图判定没有降雨。
@@ -30,13 +34,13 @@ APK 内置界面，可离线打开并使用最近缓存；获取天气和地图�
 
 ## 构建
 
-需要 Java 21、Android SDK Platform 36、Build Tools 35.0.0 和 Node.js。执行 ./build.ps1 -SdkRoot /path/to/android-sdk -JavaHome /path/to/jdk-21；测试执行 node --test --test-isolation=none motion.test.mjs location.test.mjs map-health.test.mjs weather-data.test.mjs sky.test.mjs。
+需要 Java 21、Android SDK Platform 36、Build Tools 35.0.0 和 Node.js。执行 `./build.ps1 -SdkRoot /path/to/android-sdk -JavaHome /path/to/jdk-21`。单独验证本次新增的天空、交互和卡片选源逻辑可执行 `node --test --test-isolation=none weather-motion.test.mjs widget-source.test.mjs`。选源测试需要能从 PATH 找到 `javac` 和 `java`。
 
 prepare-assets.mjs 从 web-src/ 打包离线界面，并生成原有城市目录。Leaflet 1.9.4 随包附带，无需运行时从 CDN 加载。构建脚本使用官方 AAPT2、D8、zipalign、apksigner，校验资产路径与签名。原有已发布网页保持原版本。
 
-原生层仅提供本地安全域的受限天气快照同步，以及固定气象机构的公开数据请求；不提供通用网络代理或任意代码执行接口。外部主页面链接由系统浏览器打开。
+原生层仅提供本地安全域的受限天气快照同步，以及固定气象机构的公开数据请求；不提供通用网络代理或任意代码执行接口。外部主页面链接由系统浏览器打开。 WebView 和原生天气请求的 User-Agent 版本均从已安装应用的 versionName 读取。
 
-构建产物位于 output/builds/。可加 -Unsigned 做无密钥验证；正式签名使用本机 .signing/ 或显式 -KeyStore/-PasswordFile。缺失原密钥时不会自动生成新身份。签名密钥必须单独保留才能持续覆盖升级，不进入Git或Releases。安装包不包含私钥。Android 16 验证截图和记录位于 output/qa-1.4.1/。
+构建产物位于 output/builds/。可加 -Unsigned 做无密钥验证；正式签名使用本机 .signing/ 或显式 -KeyStore/-PasswordFile。缺失原密钥时不会自动生成新身份。签名密钥必须单独保留才能持续覆盖升级，不进入Git或Releases。安装包不包含私钥。本版验证范围见 [1.5.0 版本说明](docs/releases/1.5.0.md#验证范围)。
 
 1.2.1 修复底图空白：内置 Natural Earth 1:50m 海岸线、湖泊和主要城市；在线 OpenStreetMap 加载失败或超过8秒时自动显示内置底图，支持手动切换。底图与雷达加载状态分别显示。台风初始范围包含完整路径与当前城市。内置底图不是街道导航图，天气与台风新数据仍需联网。原始地理数据版本及校验值见 web-src/GEOGRAPHY-SOURCES.md。
 

@@ -16,13 +16,19 @@ if (!Array.prototype.at) Array.prototype.at = function (index) { return this[ind
 try {localStorage.setItem('weatherly-theme',JSON.stringify('light'));}catch{}
 document.documentElement.dataset.theme='light';
 let reportedTheme;
-const reportTheme=()=>{const value=!document.querySelector('dialog[open]')&&document.body?.dataset.scene?'WEATHERLY_SKY:'+document.body.dataset.scene:'WEATHERLY_THEME:light';if(value!==reportedTheme){reportedTheme=value;console.log(value);}};
-new MutationObserver(reportTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const reduceMotion=matchMedia('(prefers-reduced-motion:reduce)');
+function reportTheme(){
+  const overlay=document.querySelector('dialog[open]');
+  const colors=!overlay&&document.querySelector('.sky')?.dataset.bars;
+  const value='WEATHERLY_BARS:'+(colors||'f3f5f8,f3f5f8')+','+(overlay?'page':'sky')+','+(reduceMotion.matches?'still':'motion');
+  if(value!==reportedTheme){reportedTheme=value;console.log(value);}
+}
+reduceMotion.addEventListener('change',reportTheme);
 window.weatherlySystemTheme = () => {document.documentElement.dataset.theme='light';reportTheme();};
 document.addEventListener('DOMContentLoaded',()=>{
   reportTheme();
   document.getElementById('mobileLocate')?.addEventListener('click',()=>document.getElementById('locate').click());
-  new MutationObserver(reportTheme).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-scene','open']});
+  new MutationObserver(reportTheme).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-bars','open']});
 });
 let nativeSyncTimer;
 window.weatherlySync = data => {

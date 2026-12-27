@@ -1,5 +1,5 @@
 {
-  "current_version": "1.4.5",
+  "current_version": "1.5.0",
   "git_history_imported_on": "2026-10-25",
   "history_note": "Verified snapshot import, not original developer commit history.",
   "versions": [
@@ -136,6 +136,15 @@
       "sdk": 36,
       "bytes": 1301714,
       "sha256": "E634333A2FA34514E2BB35D98FB20D00E3D01AAA77FD65A5B5FD8BABB99A517A",
+      "complete_native_source": true
+    },
+    {
+      "version": "1.5.0",
+      "title": "逐小时预览、动态天空与详情横滑",
+      "code": 16,
+      "sdk": 36,
+      "bytes": 1314211,
+      "sha256": "4A52D3C69C5660E60232586BB5E7123B9DFE89EA41ED70E1862DBE198CB96D0B",
       "complete_native_source": true
     }
   ]

@@ -1,13 +1,18 @@
 package cn.weatherly.app;
 
 import android.Manifest;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,14 +38,41 @@ public final class MainActivity extends Activity {
   private static final String HOME = "https://" + HOST + "/assets/index.html";
   private static final int LOCATION_REQUEST = 101;
   private WebView webView;
-  private FrameLayout root;
+  private InsetFrame root;
   private GeolocationPermissions.Callback locationCallback;
   private String locationOrigin;
-  private String activeScene;
+  private static final int PAGE_COLOR = 0xfff3f5f8;
+  private int topColor=PAGE_COLOR, bottomColor=PAGE_COLOR;
+  private boolean lightBars=true;
+  private ValueAnimator barAnimation;
 
+  // Only paint the exposed insets. A full-window gradient under an opaque
+  // WebView needlessly shades every screen pixel during scrolling.
+  private final class InsetFrame extends FrameLayout {
+    private final Paint edge=new Paint();
+    private final GradientDrawable side=new GradientDrawable();
+    InsetFrame(){
+      super(MainActivity.this);
+      setWillNotDraw(false);
+      side.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+    }
+    void updateInsets(){
+      if(getPaddingLeft()>0||getPaddingRight()>0)side.setColors(new int[]{topColor,bottomColor});
+      invalidate();
+    }
+    @Override protected void onDraw(Canvas canvas){
+      int w=getWidth(),h=getHeight();
+      edge.setColor(topColor);
+      canvas.drawRect(0,0,w,getPaddingTop(),edge);
+      edge.setColor(bottomColor);
+      canvas.drawRect(0,h-getPaddingBottom(),w,h,edge);
+      if(getPaddingLeft()>0){side.setBounds(0,0,getPaddingLeft(),h);side.draw(canvas);}
+      if(getPaddingRight()>0){side.setBounds(w-getPaddingRight(),0,w,h);side.draw(canvas);}
+    }
+  }
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    root = new FrameLayout(this);
+    root = new InsetFrame();
     webView = new WebView(this);
     root.addView(webView,new FrameLayout.LayoutParams(-1,-1));
     setContentView(root);
@@ -50,19 +82,23 @@ public final class MainActivity extends Activity {
         Insets system = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
         Insets ime = insets.getInsets(WindowInsets.Type.ime());
         view.setPadding(system.left,system.top,system.right,Math.max(system.bottom,ime.bottom));
+        root.updateInsets();
         return insets;
       });
       root.requestApplyInsets();
     } else {
       root.setFitsSystemWindows(true);
     }
-    applyBars();
+    webView.setBackgroundColor(PAGE_COLOR);
+    if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
+    setBarColors(topColor,bottomColor);
+    applyBarIcons();
     WeatherRepository.prefs(this).edit().putString("appTheme","light").apply();
     String widgetStyle=WeatherRepository.prefs(this).getString("widgetTheme","weather");
     if(!"weather".equals(widgetStyle)&&!"light".equals(widgetStyle)){WeatherRepository.prefs(this).edit().putString("widgetTheme","weather").apply();WeatherWidgetProvider.updateAll(this);}
     WebSettings settings = webView.getSettings();
     settings.setJavaScriptEnabled(true);
-    settings.setUserAgentString(settings.getUserAgentString()+" Weatherly/1.4.1");
+    settings.setUserAgentString(settings.getUserAgentString()+" "+WeatherServices.userAgent(this));
     settings.setDomStorageEnabled(true);
     settings.setGeolocationEnabled(true);
     settings.setAllowFileAccess(false);
@@ -79,7 +115,7 @@ public final class MainActivity extends Activity {
         Uri uri = request.getUrl();
         if (!HOST.equals(uri.getHost())) return null;
         if("https".equals(uri.getScheme()) && "/native/location".equals(uri.getPath()) && "GET".equals(request.getMethod()))return LocationResolver.response(getApplicationContext(),uri);
-        if("https".equals(uri.getScheme()) && "/native/data".equals(uri.getPath()) && "GET".equals(request.getMethod())) return WeatherServices.response(uri);
+        if("https".equals(uri.getScheme()) && "/native/data".equals(uri.getPath()) && "GET".equals(request.getMethod())) return WeatherServices.response(getApplicationContext(),uri);
         if("https".equals(uri.getScheme()) && "/native/sync".equals(uri.getPath()) && "GET".equals(request.getMethod())) {
           String payload=uri.getQueryParameter("data");
           if(payload==null||payload.length()>12000)return emptyResponse();
@@ -95,7 +131,10 @@ public final class MainActivity extends Activity {
         String assetPath = uri.getPath();
         if (!"https".equals(uri.getScheme()) || assetPath == null || !assetPath.startsWith("/assets/") || assetPath.contains("..") || assetPath.contains("\\")) return emptyResponse();
         String asset = assetPath.substring(8);
-        String mime = asset.endsWith(".html") ? "text/html" : asset.endsWith(".css") ? "text/css" : (asset.endsWith(".js")||asset.endsWith(".mjs")) ? "application/javascript" : asset.endsWith(".svg") ? "image/svg+xml" : asset.endsWith(".png") ? "image/png" : "application/octet-stream";
+        String mime = asset.endsWith(".html") ? "text/html" : asset.endsWith(".css") ? "text/css" :
+            (asset.endsWith(".js")||asset.endsWith(".mjs")) ? "application/javascript" :
+            asset.endsWith(".svg") ? "image/svg+xml" : asset.endsWith(".png") ? "image/png" :
+            asset.endsWith(".webp") ? "image/webp" : "application/octet-stream";
         try {
           Map<String,String> headers = new HashMap<>();
           headers.put("Cache-Control","no-cache");
@@ -113,9 +152,13 @@ public final class MainActivity extends Activity {
     webView.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onConsoleMessage(ConsoleMessage message) {
         if(message.messageLevel()==ConsoleMessage.MessageLevel.ERROR)android.util.Log.e("Weatherly",message.message());
-        // The bundled page emits only an enum; no native JavaScript bridge is exposed.
-        if (message.message().equals("WEATHERLY_THEME:light")) applyBars();
-        else if(message.message().startsWith("WEATHERLY_SKY:")) applySky(message.message().substring(14));
+        // Accept only two RGB values and two fixed flags from our bundled page.
+        String value=message.message();
+        if(value.startsWith("WEATHERLY_BARS:")&&value.matches("WEATHERLY_BARS:[0-9a-f]{6},[0-9a-f]{6},(page|sky),(still|motion)")){
+          String[] fields=value.substring("WEATHERLY_BARS:".length()).split(",");
+          transitionBars(Color.parseColor("#"+fields[0]),Color.parseColor("#"+fields[1]),
+              "page".equals(fields[2]),"still".equals(fields[3]));
+        }
         return true;
       }
       @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback) {
@@ -144,25 +187,49 @@ public final class MainActivity extends Activity {
     }
     return true;
   }
-  private void applySky(String scene) {
-    String color;
-    switch(scene){case "sunny":color="#2859AE";break;case "cloudy":color="#414D9B";break;case "fog":color="#8F9DAB";break;case "rain":color="#273E5D";break;case "storm":color="#202C48";break;case "snow":color="#708BA9";break;case "night":case "nightcloud":color="#08142F";break;case "overcast":color="#586C89";break;case "unknown":color="#61758D";break;default:return;}
-    activeScene=scene;int value=Color.parseColor(color);root.setBackgroundColor(value);getWindow().setStatusBarColor(value);getWindow().setNavigationBarColor(value);
-    if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(0,android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-    else getWindow().getDecorView().setSystemUiVisibility(0);
+  private void setBarColors(int top,int bottom) {
+    topColor=top;
+    bottomColor=bottom;
+    if(Build.VERSION.SDK_INT>=30){
+      root.updateInsets();
+    }else{
+      getWindow().setStatusBarColor(top);
+      getWindow().setNavigationBarColor(bottom);
+    }
   }
-  private void applyBars() {
-    activeScene=null;
-    int color=Color.parseColor("#F5F7F9");
-    root.setBackgroundColor(color);webView.setBackgroundColor(color);
-    getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+  private void transitionBars(int top,int bottom,boolean page,boolean reduced) {
+    if(barAnimation!=null)barAnimation.cancel();
+    boolean switchingPage=lightBars!=page;
+    if(reduced||(top==topColor&&bottom==bottomColor)||!hasWindowFocus()){
+      setBarColors(top,bottom);
+      lightBars=page;
+      applyBarIcons();
+      return;
+    }
+    int fromTop=topColor,fromBottom=bottomColor;
+    ArgbEvaluator colors=new ArgbEvaluator();
+    barAnimation=ValueAnimator.ofFloat(0,1);
+    barAnimation.setDuration(switchingPage?280:1200);
+    barAnimation.addUpdateListener(anim->{
+      float progress=anim.getAnimatedFraction();
+      setBarColors((int)colors.evaluate(progress,fromTop,top),(int)colors.evaluate(progress,fromBottom,bottom));
+      // Switch icon contrast as the background changes, so white icons
+      // never spend the start of a return animation on a white page.
+      if(lightBars!=page&&progress>=.5f){
+        lightBars=page;
+        applyBarIcons();
+      }
+    });
+    barAnimation.start();
+  }
+  private void applyBarIcons() {
     if(Build.VERSION.SDK_INT>=30) {
       int flags=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-      if(getWindow().getInsetsController()!=null) getWindow().getInsetsController().setSystemBarsAppearance(flags,flags);
-    } else {
+      if(getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(lightBars?flags:0,flags);
+    }else{
       int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-      if(Build.VERSION.SDK_INT>=26) flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-      getWindow().getDecorView().setSystemUiVisibility(flags);
+      if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+      getWindow().getDecorView().setSystemUiVisibility(lightBars?flags:0);
     }
   }
   @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
@@ -174,7 +241,8 @@ public final class MainActivity extends Activity {
   }
   @Override public void onConfigurationChanged(Configuration configuration) {
     super.onConfigurationChanged(configuration);
-    if(activeScene!=null)applySky(activeScene);else applyBars();
+    setBarColors(topColor,bottomColor);
+    applyBarIcons();
   }
   @Override public void onBackPressed() {
     webView.evaluateJavascript("(function(){return window.weatherlyBack ? window.weatherlyBack() : false;})()",value->{
@@ -182,7 +250,11 @@ public final class MainActivity extends Activity {
       if(webView.canGoBack()) webView.goBack(); else finish();
     });
   }
-  @Override protected void onPause() { super.onPause();webView.onPause(); }
+  @Override protected void onPause() {
+    if(barAnimation!=null&&barAnimation.isRunning())barAnimation.end();
+    super.onPause();
+    webView.onPause();
+  }
   @Override protected void onResume() { super.onResume();if(webView!=null)webView.onResume();if(WeatherWidgetProvider.hasWidgets(this)&&WidgetLocation.permitted(this)&&System.currentTimeMillis()-WeatherRepository.prefs(this).getLong("locationAt",0)>60000L)new Thread(()->{WidgetLocation.refresh(getApplicationContext(),true);WeatherRepository.refresh(getApplicationContext());WeatherWidgetProvider.updateAll(getApplicationContext());},"WidgetForegroundLocation").start(); }
   @Override protected void onDestroy() {
     if(locationCallback!=null)locationCallback.invoke(locationOrigin,false,false);

@@ -31,7 +31,7 @@ final class LocationResolver {
       try {
         synchronized(LocationResolver.class){long delay=1100-(System.currentTimeMillis()-lastRequest);if(delay>0)Thread.sleep(delay);lastRequest=System.currentTimeMillis();}
         // Fixed endpoint, WGS84, one user-initiated lookup. No autocomplete or bulk requests.
-        result=WeatherServices.readJSON("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&addressdetails=1&accept-language=zh-CN&lat="+lat+"&lon="+lon,4000,6500);
+        result=WeatherServices.readJSON(context,"https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&addressdetails=1&accept-language=zh-CN&lat="+lat+"&lon="+lon,4000,6500);
         if(result.optJSONObject("address")==null)throw new Exception("No address");
         result.put("provider","OpenStreetMap / Nominatim");
       }catch(Exception unavailable){result=systemAddress(context,lat,lon);}
