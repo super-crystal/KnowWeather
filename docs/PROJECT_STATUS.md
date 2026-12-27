@@ -10,6 +10,8 @@
 
 原签名安装包 `KnowWeather-1.5.0.apk` 为 1,314,211 字节，SHA256 为 `4A52D3C69C5660E60232586BB5E7123B9DFE89EA41ED70E1862DBE198CB96D0B`。独立解压源码重新构建，排除签名目录后，全部 46 个文件均与安装包一致。
 
+2026-12-27 已在 GitHub 正式发布。注释标签 [`v1.5.0`](https://github.com/super-crystal/KnowWeather/tree/v1.5.0) 指向[发布提交 `cf0f7c4`](https://github.com/super-crystal/KnowWeather/commit/cf0f7c4ce79a0d556a6503b7248b1fbb39c8dc27)。发布时已确认该版本为 Latest，Release 正文与仓库版本说明一致。[安装包](https://github.com/super-crystal/KnowWeather/releases/download/v1.5.0/KnowWeather-1.5.0.apk)与 [SHA256SUMS.txt](https://github.com/super-crystal/KnowWeather/releases/download/v1.5.0/SHA256SUMS.txt) 均已上传，匿名下载后逐字节核对通过。
+
 # 1.4.5 雨雪量平滑过渡（2026-11-04）
 
 当前版本1.4.5/code15。雨滴长度/粗细/落速、雪花大小及雨雪密度在1.6秒内平滑过渡；粒子以透明度渐入渐出。中途更新从当前显示值继续，相同目标不重复启动。累计雨滴行程避免调速导致坐标跳变。暂停时过渡同步暂停，减少动态效果时直接显示目标。
